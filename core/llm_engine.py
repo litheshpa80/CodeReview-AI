@@ -8,31 +8,35 @@ load_dotenv()
 class LLMEngine:
     def __init__(self, provider="openai"):
         self.provider = provider
-        self.api_key_set = True
+        self.api_key_set = False
+        self.client = None
+        self.model = None
         if provider == "openai":
             key = os.getenv("OPENAI_API_KEY")
             if not key:
                 self.api_key_set = False
-                print("Warning: OPENAI_API_KEY not set. Using mock feedback.")
+                print("Warning: OPENAI_API_KEY not set. LLM review is disabled.")
             else:
                 self.client = OpenAI(api_key=key)
                 self.model = os.getenv("OPENAI_MODEL", "gpt-4-turbo")
+                self.api_key_set = True
         elif provider == "groq":
             key = os.getenv("GROQ_API_KEY")
             if not key:
                 self.api_key_set = False
-                print("Warning: GROQ_API_KEY not set. Using mock feedback.")
+                print("Warning: GROQ_API_KEY not set. LLM review is disabled.")
             else:
                 self.client = OpenAI(
                     base_url="https://api.groq.com/openai/v1",
                     api_key=key
                 )
                 self.model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+                self.api_key_set = True
 
     def analyze_code(self, code_content, filename):
         """Analyzes a full file for potential bugs and security issues."""
         if not self.api_key_set:
-            return [{"severity": "LOW", "line": 1, "fix_suggestion": "Mock...", "comment": "Mock review (no API key)."}]
+            return []
         
         prompt = f"""
         Analyze the following code from the file '{filename}' and identify potential bugs, security vulnerabilities, or performance issues.
@@ -80,15 +84,12 @@ class LLMEngine:
             
             return final_issues
         except Exception as e:
-            print(f"DEBUG: Error during full code analysis: {e}")
+            print(f"ERROR: Full code analysis failed: {e}")
             return []
 
     def analyze_diff(self, diff_text):
         if not self.api_key_set:
-            return [
-                {"severity": "LOW", "line": 1, "fix_suggestion": "Mock fix...", "comment": "This is a mock review because no API key was provided."},
-                {"severity": "MEDIUM", "line": 5, "fix_suggestion": "Check logic...", "comment": "Potential issue detected (Mock)."}
-            ]
+            return []
         
         prompt = f"""
         Analyze the following git diff and provide a structured code review.
@@ -118,7 +119,6 @@ class LLMEngine:
             )
             
             content = response.choices[0].message.content
-            print(f"DEBUG: LLM Response Content: {content}")
             result = json.loads(content)
             
             issues = []
@@ -144,7 +144,7 @@ class LLMEngine:
             
             return final_issues
         except Exception as e:
-            print(f"DEBUG: Error during LLM analysis: {e}")
+            print(f"ERROR: LLM analysis failed: {e}")
             return []
 
 if __name__ == "__main__":
